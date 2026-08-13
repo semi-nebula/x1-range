@@ -30,7 +30,7 @@ Open `http://localhost:8080`.
 
 The `komaki-battery` Firebase project configuration is bundled into the app and is not displayed in the finished interface. Email/Password and Google Authentication must be enabled, and the Firestore database must already have its private account rules published.
 
-Once signed in, changes upload automatically and a live Firestore listener applies updates from other devices without a manual sync button.
+Once signed in, changes upload automatically and a live Firestore listener applies updates from other devices without a manual sync button or repeated startup confirmation prompts.
 
 ## PWA preparation
 
@@ -47,6 +47,8 @@ The project includes:
 - Existing cloud data loads before scooter setup is requested
 - Configurable low-range warning (10 km by default)
 - Optional PWA/device notification when safe range drops below the threshold
+- Adjustable persistent charging timer with completion alerts
+- Native Android notification integration when packaged with Capacitor
 - Persistent System, Light and Dark themes
 - Tap-outside dismissal for all non-required dialogs
 

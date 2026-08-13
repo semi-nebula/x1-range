@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#12211c" />
+  <meta name="description" content="A private range and charging log for the Komaki X1." />
+  <meta name="application-name" content="X1 Range Log" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="X1 Range" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>X1 Range Log</title>
+  <script>
+    try {
+      const preference = localStorage.getItem('x1-theme-v1') || 'system';
+      const dark = preference === 'dark' || (preference === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.documentElement.dataset.themePreference = preference;
+    } catch (_) {}
+  </script>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <a class="brand" href="#dashboard" aria-label="X1 Range Log home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36"><path d="M9 19.5h18M13 13l-5 6.5 5 6.5M23 13l5 6.5-5 6.5M18 7v8M18 24v5"/></svg>
+        </span>
+        <span><strong>X1</strong><small>Range Log</small></span>
+      </a>
+      <nav>
+        <button class="nav-item active" data-page="dashboard" aria-current="page">
+          <span class="nav-icon">⌂</span><span>Dashboard</span>
+        </button>
+        <button class="nav-item" data-page="activity">
+          <span class="nav-icon">≡</span><span>Activity</span>
+        </button>
+        <button class="nav-item" data-page="insights">
+          <span class="nav-icon">⌁</span><span>Insights</span>
+        </button>
+        <button class="nav-item" data-page="settings">
+          <span class="nav-icon">⚙</span><span>Settings</span>
+        </button>
+      </nav>
+      <div class="sidebar-foot">
+        <div id="syncBadge" class="sync-badge local"><span></span> Saved locally</div>
+        <p>Private by default</p>
+      </div>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <div>
+          <p class="eyebrow" id="pageEyebrow">YOUR SCOOTER</p>
+          <h1 id="pageTitle">Dashboard</h1>
+        </div>
+        <div class="top-actions">
+          <button class="icon-button theme-toggle" id="themeToggleBtn" title="Switch to dark theme" aria-label="Switch to dark theme">☾</button>
+          <button class="icon-button" id="installBtn" hidden title="Install app" aria-label="Install app">⇩</button>
+          <button class="button secondary desktop-action" data-open="readingDialog">Update odometer</button>
+          <button class="button primary" data-open="chargeDialog">＋ Log charge</button>
+        </div>
+      </header>
+
+      <section class="page active" id="dashboardPage" data-page-panel="dashboard">
+        <div id="emptyDashboard" class="empty-state" hidden>
+          <div class="empty-icon">↯</div>
+          <h2>Start your range log</h2>
+          <p>Add the current odometer and charge level. After that, updating takes only a few seconds.</p>
+          <button class="button primary" id="startSetupBtn">Set up scooter</button>
+        </div>
+
+        <div id="dashboardContent">
+          <div id="rangeWarning" class="range-warning" hidden>
+            <div class="range-warning-icon">!</div>
+            <div class="range-warning-copy"><strong id="rangeWarningTitle">Low range warning</strong><span id="rangeWarningText">Less than 10 km of safe range remains.</span></div>
+            <button class="button warning-action" data-open="chargeDialog">Log charge</button>
+          </div>
+          <section class="hero-grid">
+            <article class="range-card">
+              <div class="card-head">
+                <div>
+                  <p class="card-kicker">ESTIMATED RANGE</p>
+                  <h2><span id="safeRangeValue">—</span><small> km safe</small></h2>
+                </div>
+                <span class="confidence-pill" id="rangeModelLabel">50–60 km model</span>
+              </div>
+              <div class="battery-row">
+                <div class="battery-gauge" aria-label="Estimated battery charge">
+                  <div class="battery-cap"></div>
+                  <div class="battery-body"><div id="batteryFill" class="battery-fill"></div></div>
+                </div>
+                <div>
+                  <strong id="socBand">—%</strong>
+                  <span>estimated charge band</span>
+                </div>
+              </div>
+              <div class="range-track"><div id="rangeTrackFill"></div></div>
+              <div class="range-scale"><span>0 km</span><span id="possibleRangeLabel">up to — km remaining</span></div>
+              <p class="estimate-note">Calculated from odometer distance—not the scooter’s battery bars.</p>
+            </article>
+
+            <article class="odometer-card">
+              <div class="card-head">
+                <p class="card-kicker">TOTAL ODOMETER</p>
+                <span class="status-dot">Wheel reading</span>
+              </div>
+              <div class="odo-display"><span id="currentOdometer">—</span><small>km</small></div>
+              <div class="odo-meta">
+                <div><span>Since last charge</span><strong id="sinceCharge">— km</strong></div>
+                <div><span>Last recorded</span><strong id="lastRecorded">—</strong></div>
+              </div>
+              <button class="button dark full" data-open="readingDialog">Update odometer</button>
+            </article>
+          </section>
+
+          <section class="metrics-grid">
+            <article class="metric-card">
+              <div class="metric-icon full-charge">↯</div>
+              <div><span>Last full charge</span><strong id="lastFullCharge">Not recorded</strong><small id="lastFullOdo">—</small></div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-icon charge">⌁</div>
+              <div><span>Last charge</span><strong id="lastCharge">Not recorded</strong><small id="lastChargeType">—</small></div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-icon distance">↗</div>
+              <div><span>Current charge distance</span><strong id="cycleDistance">0.0 km</strong><small>since charging</small></div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-icon battery">▰</div>
+              <div><span>Battery profile</span><strong id="batteryProfile">1.75 kWh</strong><small id="rangeProfile">50–60 km practical</small></div>
+            </article>
+          </section>
+
+          <section class="tools-grid">
+            <article class="panel planner-panel">
+              <div class="panel-head">
+                <div><p class="card-kicker">BEFORE YOU LEAVE</p><h2>Can I make this trip?</h2></div>
+                <span class="planner-badge">Trip checker</span>
+              </div>
+              <div class="planner-form">
+                <label>One-way distance (km)<input id="tripDistance" type="number" min="0.1" step="0.1" inputmode="decimal" value="10" /></label>
+                <label>Reserve to keep (km)<input id="tripReserve" type="number" min="0" step="1" inputmode="decimal" value="5" /></label>
+                <label class="switch-label"><input id="tripRoundTrip" type="checkbox" checked /><span class="switch"></span><span>Round trip</span></label>
+              </div>
+              <div id="tripResult" class="trip-result"></div>
+            </article>
+
+            <article class="panel charge-timer-panel">
+              <div class="panel-head">
+                <div><p class="card-kicker">CHARGING</p><h2>Charge timer</h2></div>
+                <span id="chargeTimerStatus" class="cloud-pill off">Ready</span>
+              </div>
+              <div class="timer-display" id="chargeTimerDisplay">04:00:00</div>
+              <div class="timer-presets" role="group" aria-label="Charging timer presets">
+                <button type="button" data-timer-minutes="30">30m</button>
+                <button type="button" data-timer-minutes="60">1h</button>
+                <button type="button" data-timer-minutes="120">2h</button>
+                <button type="button" data-timer-minutes="240" class="active">4h</button>
+              </div>
+              <label class="timer-custom">Custom minutes<input id="chargeTimerMinutes" type="number" min="1" max="1440" step="1" value="240" inputmode="numeric" /></label>
+              <div class="timer-actions">
+                <button class="button primary" id="startChargeTimer" type="button">Start timer</button>
+                <button class="button secondary" id="cancelChargeTimer" type="button" hidden>Cancel</button>
+                <button class="button dark" id="timerLogCharge" type="button" hidden>Log charge</button>
+              </div>
+              <p id="chargeTimerHelp" class="field-note">The Android app can notify you when charging time is complete.</p>
+            </article>
+
+            <article class="panel calibration-panel">
+              <div class="panel-head">
+                <div><p class="card-kicker">YOUR REAL RANGE</p><h2>Practical calibration</h2></div>
+                <div class="calibration-ring"><strong id="calibratedRangeDash">—</strong><small>km</small></div>
+              </div>
+              <p id="calibrationMessage" class="muted">After a full charge, mark the point where you would normally recharge. No need to run the battery empty.</p>
+              <button class="button dark full" data-open="rangeDialog">Mark normal low point</button>
+            </article>
+          </section>
+
+          <section class="content-grid">
+            <article class="panel graph-panel">
+              <div class="panel-head">
+                <div><p class="card-kicker">CURRENT CYCLE</p><h2>Charge vs kilometres</h2></div>
+                <div class="chart-legend"><span class="safe-line">Safe</span><span class="best-line">Best case</span></div>
+              </div>
+              <div id="dashboardChart" class="chart" aria-label="Estimated charge versus kilometres graph"></div>
+            </article>
+            <article class="panel recent-panel">
+              <div class="panel-head"><div><p class="card-kicker">RECENT</p><h2>Activity</h2></div><button class="text-button" data-go="activity">View all</button></div>
+              <div id="recentActivity" class="activity-list compact"></div>
+            </article>
+          </section>
+        </div>
+      </section>
+
+      <section class="page" id="activityPage" data-page-panel="activity">
+        <div class="section-toolbar">
+          <div class="segmented" role="group" aria-label="Activity filters">
+            <button class="active" data-filter="all">All</button>
+            <button data-filter="charge">Charges</button>
+            <button data-filter="reading">Odometer</button>
+          </div>
+          <button class="button secondary" data-open="readingDialog">＋ Odometer</button>
+        </div>
+        <div id="activityList" class="activity-list full-list"></div>
+      </section>
+
+      <section class="page" id="insightsPage" data-page-panel="insights">
+        <section class="insight-summary">
+          <div><span>Total tracked</span><strong id="totalTracked">0 km</strong></div>
+          <div><span>Charge sessions</span><strong id="chargeCount">0</strong></div>
+          <div><span>Average between charges</span><strong id="avgBetweenCharges">—</strong></div>
+          <div><span>Calibrated practical range</span><strong id="calibratedRangeInsight">—</strong></div>
+        </section>
+        <article class="panel insight-chart-panel">
+          <div class="panel-head">
+            <div><p class="card-kicker">ESTIMATE</p><h2>Charge vs kilometres</h2></div>
+            <div class="chart-legend"><span class="safe-line">50 km model</span><span class="best-line">60 km model</span></div>
+          </div>
+          <div id="insightsChart" class="chart large"></div>
+        </article>
+        <div class="insights-lower-grid">
+          <article class="panel">
+            <div class="panel-head"><div><p class="card-kicker">CHARGE INTERVALS</p><h2>Kilometres between charging</h2></div></div>
+            <div id="chargeBars" class="bar-chart"></div>
+          </article>
+          <article class="panel range-tests-panel">
+            <div class="panel-head"><div><p class="card-kicker">CALIBRATION</p><h2>Practical range tests</h2></div><button class="text-button" id="applyCalibratedRange" hidden>Use average</button></div>
+            <div id="rangeTestsList" class="range-tests-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="page" id="settingsPage" data-page-panel="settings">
+        <div class="settings-layout">
+          <div class="settings-column settings-column-primary">
+          <form class="panel settings-card" id="scooterSettingsForm">
+            <div class="panel-head"><div><p class="card-kicker">PROFILE</p><h2>Scooter and range</h2></div></div>
+            <label>Scooter name<input id="settingsName" name="name" required /></label>
+            <label>Battery capacity (kWh)<input id="settingsBattery" name="battery" type="number" min="0.1" step="0.05" required /></label>
+            <div class="two-fields">
+              <label>Safe range (km)<input id="settingsSafeRange" name="safeRange" type="number" min="1" step="1" required /></label>
+              <label>Best-case range (km)<input id="settingsBestRange" name="bestRange" type="number" min="1" step="1" required /></label>
+            </div>
+            <div class="two-fields">
+              <label>Full-charge time (minutes)<input id="settingsChargeMinutes" name="chargeMinutes" type="number" min="30" step="5" required /><small>Used to estimate partial charges.</small></label>
+              <label>Low-range warning below (km)<input id="settingsWarningRange" name="warningRange" type="number" min="1" max="50" step="1" required /><small>Default: 10 km safe range.</small></label>
+            </div>
+            <div class="notification-setting">
+              <div><strong>Device notifications</strong><span id="notificationStatus">In-app warning is always enabled</span></div>
+              <button class="button secondary" id="enableNotifications" type="button">Enable alerts</button>
+            </div>
+            <button class="button primary" type="submit">Save profile</button>
+          </form>
+
+          <section class="panel settings-card appearance-card">
+            <div class="panel-head">
+              <div><p class="card-kicker">APPEARANCE</p><h2>Theme</h2></div>
+              <span id="themeStatus" class="cloud-pill off">System</span>
+            </div>
+            <p class="muted">Choose how X1 Range Log looks on this device.</p>
+            <div class="theme-picker" role="radiogroup" aria-label="Colour theme">
+              <label><input type="radio" name="themePreference" value="system" /><span><b>◐</b>System</span></label>
+              <label><input type="radio" name="themePreference" value="light" /><span><b>☀</b>Light</span></label>
+              <label><input type="radio" name="themePreference" value="dark" /><span><b>☾</b>Dark</span></label>
+            </div>
+          </section>
+
+          <section class="panel settings-card data-card">
+            <div class="panel-head"><div><p class="card-kicker">YOUR DATA</p><h2>Backup and reset</h2></div></div>
+            <p class="muted">Export a backup before clearing browser data or moving to a new phone without cloud sync.</p>
+            <div class="button-row wrap">
+              <button class="button secondary" id="exportData" type="button">Export backup</button>
+              <button class="button secondary" id="exportCsv" type="button">Export CSV</button>
+              <label class="button secondary file-button">Import backup<input id="importData" type="file" accept="application/json" /></label>
+              <button class="button danger" id="clearData" type="button">Clear scooter data</button>
+            </div>
+          </section>
+          </div>
+          <div class="settings-column settings-column-secondary">
+          <section class="panel settings-card cloud-card">
+            <div class="panel-head">
+              <div><p class="card-kicker">PRIVATE ACCOUNT</p><h2>Cloud sync</h2></div>
+              <span id="cloudStatusPill" class="cloud-pill off">Not connected</span>
+            </div>
+            <p class="muted">Sign in once. Every change is then saved automatically and appears live on your other signed-in devices.</p>
+            <div id="cloudSignedOut">
+              <button class="google-button" id="cloudGoogleSignIn" type="button"><span class="google-mark">G</span>Continue with Google</button>
+              <div class="auth-divider"><span>or use email</span></div>
+              <label>Email<input id="cloudEmail" type="email" autocomplete="email" placeholder="you@example.com" /></label>
+              <div class="two-fields password-fields">
+                <label>Password<input id="cloudPassword" type="password" autocomplete="current-password" minlength="6" placeholder="6+ characters" /></label>
+                <label>Confirm password <span class="optional">for new accounts</span><input id="cloudConfirmPassword" type="password" autocomplete="new-password" minlength="6" placeholder="Repeat password" /></label>
+              </div>
+              <label class="show-password-row"><input id="showCloudPasswords" type="checkbox" /><span>Show passwords</span></label>
+              <div class="button-row">
+                <button class="button primary" id="cloudSignIn" type="button">Sign in</button>
+                <button class="button secondary" id="cloudSignUp" type="button">Create account</button>
+              </div>
+            </div>
+            <div id="cloudSignedIn" hidden>
+              <div class="account-box"><span>Signed in as</span><strong id="cloudAccount">—</strong><small id="lastSynced">Waiting for live sync…</small></div>
+              <div class="live-sync-info"><span></span><div><strong>Automatic live sync</strong><small>No button needed. Changes upload as soon as you make them.</small></div></div>
+              <div id="linkEmailBox" class="link-provider-box" hidden>
+                <p>Add an email/password login to this same Google account.</p>
+                <div class="two-fields password-fields">
+                  <label>Set a password<input id="cloudLinkPassword" type="password" minlength="6" autocomplete="new-password" placeholder="6+ characters" /></label>
+                  <label>Confirm password<input id="cloudLinkConfirmPassword" type="password" minlength="6" autocomplete="new-password" placeholder="Repeat password" /></label>
+                </div>
+                <label class="show-password-row"><input id="showLinkPasswords" type="checkbox" /><span>Show passwords</span></label>
+                <button class="button secondary" id="cloudLinkEmail" type="button">Add email login</button>
+              </div>
+              <div class="button-row wrap">
+                <button class="button secondary" id="cloudLinkGoogle" type="button" hidden>Link Google login</button>
+                <button class="button secondary" id="cloudSignOut" type="button">Sign out</button>
+              </div>
+            </div>
+
+          </section>
+
+          <section class="panel settings-card install-card" id="installCard">
+            <div class="panel-head">
+              <div><p class="card-kicker">INSTALLABLE APP</p><h2>Install X1 Range Log</h2></div>
+              <span id="pwaStatus" class="cloud-pill off">Browser</span>
+            </div>
+            <div class="install-app-row">
+              <img src="icons/icon-192.png" alt="X1 Range Log app icon" width="58" height="58" />
+              <div><strong>X1 Range Log</strong><span>Fast access · full screen · offline ready</span></div>
+            </div>
+            <button class="button primary full" id="pwaInstallButton" type="button">Install app</button>
+            <p class="install-help" id="pwaInstallHelp">Open the deployed website in Chrome to install it on your home screen.</p>
+            <div class="install-benefits">
+              <span>✓ Home-screen icon</span><span>✓ Standalone display</span><span>✓ Works offline</span>
+            </div>
+          </section>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Mobile navigation">
+      <button class="active" data-page="dashboard"><span>⌂</span>Home</button>
+      <button data-page="activity"><span>≡</span>Activity</button>
+      <button class="quick-charge" data-open="chargeDialog"><span>＋</span></button>
+      <button data-page="insights"><span>⌁</span>Insights</button>
+      <button data-page="settings"><span>⚙</span>Settings</button>
+    </nav>
+  </div>
+
+  <dialog id="welcomeDialog" class="modal welcome-modal" data-static>
+    <div class="welcome-content">
+      <img class="welcome-logo" src="icons/icon-192.png" alt="X1 Range Log" width="72" height="72" />
+      <p class="card-kicker">WELCOME TO X1 RANGE LOG</p>
+      <h2>How would you like to continue?</h2>
+      <p class="muted">Sign in for live cloud sync across your devices, or skip and keep everything locally on this device.</p>
+      <button class="google-button" id="welcomeGoogle" type="button"><span class="google-mark">G</span>Continue with Google</button>
+      <button class="button secondary full welcome-email-toggle" id="welcomeEmailToggle" type="button">Continue with email</button>
+      <div id="welcomeEmailFields" hidden>
+        <div class="auth-divider"><span>email account</span></div>
+        <label>Email<input id="welcomeEmail" type="email" autocomplete="email" placeholder="you@example.com" /></label>
+        <div class="two-fields password-fields">
+          <label>Password<input id="welcomePassword" type="password" autocomplete="current-password" minlength="6" placeholder="6+ characters" /></label>
+          <label>Confirm password <span class="optional">for new accounts</span><input id="welcomeConfirmPassword" type="password" autocomplete="new-password" minlength="6" placeholder="Repeat password" /></label>
+        </div>
+        <label class="show-password-row"><input id="showWelcomePasswords" type="checkbox" /><span>Show passwords</span></label>
+        <div class="button-row welcome-auth-actions">
+          <button class="button primary" id="welcomeSignIn" type="button">Sign in</button>
+          <button class="button secondary" id="welcomeSignUp" type="button">Create account</button>
+        </div>
+      </div>
+      <div id="welcomeAuthMessage" class="form-preview welcome-auth-message" hidden></div>
+      <div class="welcome-skip-row"><span></span><button class="text-button" id="welcomeSkip" type="button">Skip for now</button><span></span></div>
+      <p class="welcome-footnote">You can sign in later from Settings.</p>
+    </div>
+  </dialog>
+
+  <dialog id="setupDialog" class="modal" data-static>
+    <form method="dialog" id="setupForm">
+      <div class="modal-icon">↯</div>
+      <p class="card-kicker">WELCOME</p>
+      <h2>Set up your X1</h2>
+      <p class="muted">This establishes the first odometer and charge point. You can change the range later.</p>
+      <label>Scooter name<input id="setupName" value="Komaki X1" required /></label>
+      <label>Current total odometer (km)<input id="setupOdometer" type="number" min="0" step="0.1" inputmode="decimal" placeholder="e.g. 1240.5" required /></label>
+      <fieldset>
+        <legend>Battery right now</legend>
+        <label class="choice"><input type="radio" name="setupCharge" value="full" checked /><span><strong>Fully charged</strong><small>Best starting point</small></span></label>
+        <label class="choice"><input type="radio" name="setupCharge" value="estimate" /><span><strong>Enter an estimate</strong><small>If it is not full today</small></span></label>
+      </fieldset>
+      <label id="setupSocLabel" hidden>Estimated charge (%)<input id="setupSoc" type="number" min="0" max="100" value="50" /></label>
+      <div class="modal-actions"><button class="button primary full" value="default" type="submit">Start tracking</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="readingDialog" class="modal">
+    <form method="dialog" id="readingForm">
+      <button class="modal-close" value="cancel" aria-label="Close">×</button>
+      <p class="card-kicker">QUICK UPDATE</p>
+      <h2>Update odometer</h2>
+      <p class="muted">Enter the permanent ODO reading. All small rides since your last update are included automatically.</p>
+      <label>Total odometer (km)<input id="readingOdometer" type="number" min="0" step="0.1" inputmode="decimal" required /></label>
+      <label>Date and time<input id="readingAt" type="datetime-local" required /></label>
+      <label>Note <span class="optional">optional</span><input id="readingNote" maxlength="80" placeholder="Errands, commute…" /></label>
+      <div id="readingPreview" class="form-preview">Enter the new reading</div>
+      <div class="modal-actions"><button class="button secondary" value="cancel">Cancel</button><button class="button primary" value="default" type="submit">Save reading</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="chargeDialog" class="modal">
+    <form method="dialog" id="chargeForm">
+      <button class="modal-close" value="cancel" aria-label="Close">×</button>
+      <p class="card-kicker">CHARGING</p>
+      <h2>Log a charge</h2>
+      <fieldset class="charge-type">
+        <legend>Charge type</legend>
+        <div class="type-toggle">
+          <label><input type="radio" name="chargeType" value="full" checked /><span>Full charge</span></label>
+          <label><input type="radio" name="chargeType" value="partial" /><span>Partial charge</span></label>
+        </div>
+      </fieldset>
+      <label>Odometer when charged (km)<input id="chargeOdometer" type="number" min="0" step="0.1" inputmode="decimal" required /></label>
+      <label>Date and time<input id="chargeAt" type="datetime-local" required /></label>
+      <div id="partialFields" hidden>
+        <div class="two-fields">
+          <label>Estimated % added<input id="chargeAdded" type="number" min="1" max="100" step="1" placeholder="e.g. 25" /></label>
+          <label>Or minutes charged<input id="chargeDuration" type="number" min="1" step="1" placeholder="e.g. 60" /></label>
+        </div>
+        <p class="field-note">Percentage is used when both are entered. Duration is converted using your typical full-charge time.</p>
+      </div>
+      <label>Note <span class="optional">optional</span><input id="chargeNote" maxlength="80" placeholder="At home, urgent top-up…" /></label>
+      <div class="modal-actions"><button class="button secondary" value="cancel">Cancel</button><button class="button primary" value="default" type="submit">Save charge</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="rangeDialog" class="modal">
+    <form method="dialog" id="rangeForm">
+      <button class="modal-close" value="cancel" aria-label="Close">×</button>
+      <p class="card-kicker">RANGE CALIBRATION</p>
+      <h2>Mark normal low point</h2>
+      <p class="muted">Use this when you reach the point where you would normally recharge after a full charge. Do not deliberately run the battery to cutoff.</p>
+      <label>Current odometer (km)<input id="rangeOdometer" type="number" min="0" step="0.1" inputmode="decimal" required /></label>
+      <label>Date and time<input id="rangeAt" type="datetime-local" required /></label>
+      <label>Note <span class="optional">optional</span><input id="rangeNote" maxlength="80" placeholder="Normal riding, heavy load…" /></label>
+      <div id="rangePreview" class="form-preview">A full-charge starting point is required.</div>
+      <div class="modal-actions"><button class="button secondary" value="cancel">Cancel</button><button class="button primary" value="default" type="submit">Save range test</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="editDialog" class="modal">
+    <form method="dialog" id="editForm">
+      <button class="modal-close" value="cancel" aria-label="Close">×</button>
+      <p class="card-kicker">CORRECTION</p>
+      <h2 id="editTitle">Edit entry</h2>
+      <input id="editEventId" type="hidden" />
+      <label>Total odometer (km)<input id="editOdometer" type="number" min="0" step="0.1" inputmode="decimal" required /></label>
+      <label>Date and time<input id="editAt" type="datetime-local" required /></label>
+      <div id="editExtraFields"></div>
+      <label>Note <span class="optional">optional</span><input id="editNote" maxlength="80" /></label>
+      <div class="modal-actions"><button class="button secondary" value="cancel">Cancel</button><button class="button primary" value="default" type="submit">Save changes</button></div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"><span id="toastMessage"></span><button id="toastUndo" type="button" hidden>Undo</button></div>
+  <script src="vendor/firebase-app-compat.js" defer></script>
+  <script src="vendor/firebase-auth-compat.js" defer></script>
+  <script src="vendor/firebase-firestore-compat.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
